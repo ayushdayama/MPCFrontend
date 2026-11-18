@@ -1,4 +1,4 @@
-import { React, useEffect, useState } from "react";
+import { React, useEffect, useRef, useState } from "react";
 import "./App.css";
 import LoginForm from "./components/LoginForm";
 import Header from "./components/Header";
@@ -9,12 +9,18 @@ import DateHistoryView from "./components/DateHistoryView";
 import WelcomeInfo from "./components/WelcomeInfo";
 import AddCycleDateView from "./components/AddCycleDateView";
 import { API_BASE_URL } from "./utils/constants";
-import { apiFetch, setApiAuthToken } from "./utils/api";
+import {
+  apiFetch,
+  clearApiSessionHint,
+  hasApiSessionHint,
+  setApiAuthToken,
+} from "./utils/api";
 import { encryptCredentialPayload } from "./utils/passwordEncryption";
 
 function App() {
   const [username, setUsername] = useState("");
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState(hasApiSessionHint);
+  const authRestoreStarted = useRef(false);
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -30,12 +36,22 @@ function App() {
     localStorage.removeItem("cycleSenseUser");
     localStorage.removeItem("cycleSenseWelcomeShown");
 
+    if (authRestoreStarted.current) return;
+    authRestoreStarted.current = true;
+
+    if (!hasApiSessionHint()) {
+      setAuthLoading(false);
+      return;
+    }
+
     apiFetch(`${API_BASE_URL}/auth/me`)
       .then((data) => {
         setUsername(data.username);
         setShowWelcome(true);
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (error.status === 401) clearApiSessionHint();
+      })
       .finally(() => setAuthLoading(false));
   }, []);
 
@@ -121,6 +137,7 @@ function App() {
   // Logout logic
   const handleLogout = () => {
     setApiAuthToken("");
+    clearApiSessionHint();
     if (API_BASE_URL.startsWith("/")) {
       fetch(`${API_BASE_URL}/auth/logout`, {
         method: "POST",

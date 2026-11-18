@@ -6,6 +6,7 @@ function jsonError(status, detail) {
 }
 
 const SESSION_COOKIE = "cycleSenseSession";
+const SESSION_HINT_COOKIE = "cycleSenseSessionHint";
 
 function getSessionToken(request) {
   const cookies = request.headers.get("cookie") || "";
@@ -27,6 +28,10 @@ function sessionCookie(value, secure, maxAge) {
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
 
+function sessionHintCookie(secure, maxAge) {
+  return `${SESSION_HINT_COOKIE}=1; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
 export async function onRequest({ request, env }) {
   let source;
   try {
@@ -46,9 +51,12 @@ export async function onRequest({ request, env }) {
   }
 
   if (request.method === "POST" && apiPath === "/auth/logout") {
+    const headers = new Headers();
+    headers.append("set-cookie", sessionCookie("", secure, 0));
+    headers.append("set-cookie", sessionHintCookie(secure, 0));
     return new Response(null, {
       status: 204,
-      headers: { "set-cookie": sessionCookie("", secure, 0) },
+      headers,
     });
   }
 
@@ -110,6 +118,7 @@ export async function onRequest({ request, env }) {
           "set-cookie",
           sessionCookie(encodeURIComponent(token), secure, 86400),
         );
+        responseHeaders.append("set-cookie", sessionHintCookie(secure, 86400));
 
         return new Response(JSON.stringify(payload), {
           status: response.status,
@@ -120,6 +129,17 @@ export async function onRequest({ request, env }) {
     } catch {
       return jsonError(502, "Authentication service returned an invalid response.");
     }
+  }
+
+  if (apiPath === "/auth/me" && response.status === 401) {
+    const responseHeaders = new Headers(response.headers);
+    responseHeaders.append("set-cookie", sessionCookie("", secure, 0));
+    responseHeaders.append("set-cookie", sessionHintCookie(secure, 0));
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: responseHeaders,
+    });
   }
 
   return response;
