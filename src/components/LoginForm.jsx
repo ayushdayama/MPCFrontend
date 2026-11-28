@@ -14,6 +14,13 @@ const SECURITY_QUESTIONS = [
   "What is your favorite food?",
 ];
 
+function getEncryptionErrorMessage(error) {
+  if (["ApiConnectionError", "ApiUnavailableError", "ApiResponseError"].includes(error?.name)) {
+    return error.message;
+  }
+  return "Could not encrypt the password. Please try again.";
+}
+
 function LoginForm({
   loginUser,
   setLoginUser,
@@ -41,20 +48,54 @@ function LoginForm({
   const [forgotError, setForgotError] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
   const [encryptionError, setEncryptionError] = useState("");
+  const [encryptionStatus, setEncryptionStatus] = useState("");
   const loginPasswordValue = useRef(loginPass);
   const loginEncryption = useRef(null);
   const loginPasswordVersion = useRef(0);
 
+  const cancelLoginEncryption = () => {
+    const entry = loginEncryption.current;
+    if (!entry) return;
+    loginPasswordVersion.current += 1;
+    entry.controller.abort();
+    loginEncryption.current = null;
+    setEncryptionStatus("");
+    setEncryptionError("");
+  };
+
   const prepareLoginEncryption = (password) => {
+    loginEncryption.current?.controller.abort();
+    const controller = new AbortController();
     const entry = {
       password,
       version: loginPasswordVersion.current,
-      promise: encryptCredentialPayload({ password }),
+      controller,
+      promise: null,
     };
     loginEncryption.current = entry;
-    entry.promise.catch(() => {
+    entry.promise = encryptCredentialPayload(
+      { password },
+      {
+        signal: controller.signal,
+        onRetry: () => {
+          if (loginEncryption.current === entry) {
+            setEncryptionError("");
+            setEncryptionStatus("The server is waking up. Retrying securely...");
+          }
+        },
+      },
+    );
+    entry.promise.then(
+      () => {
+        if (loginEncryption.current === entry) setEncryptionStatus("");
+      },
+      () => {},
+    );
+    entry.promise.catch((error) => {
       if (loginEncryption.current === entry) {
-        setEncryptionError("Could not encrypt the password. Please try again.");
+        loginEncryption.current = null;
+        setEncryptionStatus("");
+        setEncryptionError(getEncryptionErrorMessage(error));
       }
     });
     return entry;
@@ -78,10 +119,13 @@ function LoginForm({
       }
       if (loginPasswordVersion.current !== entry.version) return;
       loginEncryption.current = null;
+      setEncryptionStatus("");
       onLogin(event, encrypted.payload);
-    } catch {
+    } catch (error) {
+      if (entry && loginPasswordVersion.current !== entry.version) return;
       loginEncryption.current = null;
-      setEncryptionError("Could not encrypt the password. Please try again.");
+      setEncryptionStatus("");
+      setEncryptionError(getEncryptionErrorMessage(error));
     }
   };
 
@@ -420,15 +464,21 @@ function LoginForm({
                 onChange={(e) => {
                   loginPasswordVersion.current += 1;
                   loginPasswordValue.current = e.target.value;
+                  loginEncryption.current?.controller.abort();
                   loginEncryption.current = null;
+                  setEncryptionStatus("");
                   setLoginPass(e.target.value);
                 }}
                 onFocus={() => {
                   loginPasswordVersion.current += 1;
+                  loginEncryption.current?.controller.abort();
                   loginEncryption.current = null;
+                  setEncryptionStatus("");
                 }}
                 onBlur={(e) => {
+                  if (e.relatedTarget?.dataset.cancelLoginEncryption === "true") return;
                   setEncryptionError("");
+                  setEncryptionStatus("");
                   if (e.currentTarget.value) {
                     prepareLoginEncryption(e.currentTarget.value);
                   }
@@ -438,6 +488,22 @@ function LoginForm({
                 disabled={loading}
               />
               {loginError && <ErrorMessage message={loginError} />}
+              {encryptionStatus && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                  <div role="status" aria-live="polite" style={{ color: "#a259b5", flex: 1 }}>
+                    {encryptionStatus}
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    data-cancel-login-encryption="true"
+                    onClick={cancelLoginEncryption}
+                    style={{ width: "auto", maxWidth: "none", margin: 0, padding: "4px 12px", fontSize: "0.9rem" }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
               {encryptionError && <ErrorMessage message={encryptionError} />}
             </>
           )}
