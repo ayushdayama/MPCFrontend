@@ -36,7 +36,7 @@ function AddCycleDateView({ username }) {
         body: JSON.stringify({ date }),
       });
       if (res?.calendar_sync === "manual_required") {
-        setResult("Cycle date saved to Firebase. Use Sync in the header when you want to update Google Calendar.");
+        setResult("Cycle date saved. Use Sync in the header when you want to update Google Calendar.");
         setDate("");
         setShowConfetti(true);
         setTimeout(() => setShowConfetti(false), 3000);

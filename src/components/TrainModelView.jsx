@@ -14,12 +14,16 @@ function TrainModelView() {
     try {
       const data = await apiFetch(`${apiBase}/train-status`);
       setStatus(data.state || "unknown");
-      setDetails(`last_run: ${data.last_run || "n/a"}, last_mae: ${data.last_mae || "n/a"}, last_error: ${data.last_error || "n/a"}`);
-      setMessage({ type: 'success', text: 'Status updated successfully.' });
-    } catch (error) {
-      setStatus("error");
-      setDetails("Could not fetch status. Is backend reachable?");
-      setMessage({ type: 'error', text: 'Failed to fetch status.' });
+      setDetails(data.last_run
+        ? `Last completed: ${new Date(data.last_run).toLocaleString()}`
+        : "No completed training run yet.");
+      setMessage(data.state === "failed"
+        ? { type: "error", text: "Training could not be completed. Please try again later." }
+        : { type: "success", text: "Status updated successfully." });
+    } catch {
+      setStatus("unavailable");
+      setDetails("Training status is temporarily unavailable.");
+      setMessage({ type: "error", text: "Could not fetch training status. Please try again later." });
     }
     setLoading(false);
   };
@@ -49,8 +53,8 @@ function TrainModelView() {
         Train ML Model
       </h2>
       <p>
-        Use this button to retrain the cycle interval model using the latest data in Firestore.
-        Training runs in the background on the server.
+        Retrain the cycle interval model using the latest available cycle history.
+        Training runs in the background.
       </p>
       <div className="train-btn-group">
         <button className="primary-btn" onClick={triggerTraining} disabled={loading}>

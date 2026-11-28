@@ -64,7 +64,7 @@ async function fetchEncryptionChallenge(onRetry, signal) {
       if (error?.name === "AbortError") throw error;
       throw createApiError(
         "ApiConnectionError",
-        `Could not reach API at ${API_BASE_URL}. Check that the backend is running.`,
+        "Could not connect to the service. Check your connection and try again.",
       );
     }
 

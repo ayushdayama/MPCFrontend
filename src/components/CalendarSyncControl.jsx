@@ -59,7 +59,7 @@ function CalendarSyncControl() {
       const result = await apiFetch(`${apiBase}/calendar/connect`, { method: "POST" });
       window.location.assign(result.authorization_url);
     } catch {
-      setMessage("Could not start Google Calendar connection. Check backend OAuth settings.");
+      setMessage("Could not start Google Calendar connection. Please try again later.");
       setBusy(false);
     }
   };
