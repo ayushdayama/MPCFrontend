@@ -80,7 +80,7 @@ function LoginForm({
         onRetry: () => {
           if (loginEncryption.current === entry) {
             setEncryptionError("");
-            setEncryptionStatus("The server is waking up. Retrying securely...");
+            setEncryptionStatus("Secure sign-in is waiting for the service to start.");
           }
         },
       },
@@ -489,16 +489,17 @@ function LoginForm({
               />
               {loginError && <ErrorMessage message={loginError} />}
               {encryptionStatus && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-                  <div role="status" aria-live="polite" style={{ color: "#a259b5", flex: 1 }}>
-                    {encryptionStatus}
+                <div className="login-connection-status" role="status" aria-live="polite">
+                  <span className="login-connection-spinner" aria-hidden="true" />
+                  <div className="login-connection-copy">
+                    <strong>{encryptionStatus}</strong>
+                    <span>The service may take a few minutes to start. We will retry automatically.</span>
                   </div>
                   <button
                     type="button"
                     className="secondary-btn"
                     data-cancel-login-encryption="true"
                     onClick={cancelLoginEncryption}
-                    style={{ width: "auto", maxWidth: "none", margin: 0, padding: "4px 12px", fontSize: "0.9rem" }}
                   >
                     Cancel
                   </button>

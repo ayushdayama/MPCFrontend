@@ -3,7 +3,7 @@ import { API_BASE_URL } from "./constants";
 const HKDF_INFO = new TextEncoder().encode("cycle-sense-password-payload-v1");
 const RETRYABLE_CHALLENGE_STATUSES = new Set([429, 502, 503, 504]);
 const CHALLENGE_RETRY_WINDOW_MS = 600_000;
-const MAX_RETRY_DELAY_MS = 30_000;
+const MIN_RETRY_DELAY_MS = 120_000;
 
 function encodeBase64Url(bytes) {
   let binary = "";
@@ -17,15 +17,15 @@ function createApiError(name, message) {
   return error;
 }
 
-function getRetryAfterMs(response, fallbackMs) {
+function getRetryAfterMs(response) {
   const retryAfter = response.headers.get("Retry-After");
-  if (!retryAfter) return fallbackMs;
+  if (!retryAfter) return 0;
 
   const seconds = Number(retryAfter);
   if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
 
   const retryAt = Date.parse(retryAfter);
-  return Number.isNaN(retryAt) ? fallbackMs : Math.max(0, retryAt - Date.now());
+  return Number.isNaN(retryAt) ? 0 : Math.max(0, retryAt - Date.now());
 }
 
 function waitForRetry(delayMs, signal) {
@@ -51,7 +51,6 @@ function waitForRetry(delayMs, signal) {
 
 async function fetchEncryptionChallenge(onRetry, signal) {
   const deadline = Date.now() + CHALLENGE_RETRY_WINDOW_MS;
-  let fallbackDelayMs = 1_000;
 
   while (true) {
     let response;
@@ -77,10 +76,7 @@ async function fetchEncryptionChallenge(onRetry, signal) {
       );
     }
 
-    const retryDelayMs = Math.max(
-      fallbackDelayMs,
-      getRetryAfterMs(response, fallbackDelayMs),
-    );
+    const retryDelayMs = Math.max(MIN_RETRY_DELAY_MS, getRetryAfterMs(response));
     if (Date.now() + retryDelayMs > deadline) {
       throw createApiError(
         "ApiUnavailableError",
@@ -90,7 +86,6 @@ async function fetchEncryptionChallenge(onRetry, signal) {
 
     onRetry?.();
     await waitForRetry(retryDelayMs, signal);
-    fallbackDelayMs = Math.min(fallbackDelayMs * 2, MAX_RETRY_DELAY_MS);
   }
 }
 

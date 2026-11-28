@@ -510,6 +510,54 @@ input:focus {
   letter-spacing: 0.01em;
 }
 
+.login-connection-status {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 12px;
+  padding: 10px 0;
+  border-top: 1px solid #f1d9e7;
+  border-bottom: 1px solid #f1d9e7;
+  text-align: left;
+}
+
+.login-connection-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(231, 84, 128, 0.2);
+  border-top-color: #e75480;
+  border-radius: 50%;
+  animation: spinnerRotate 1s linear infinite;
+}
+
+.login-connection-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.login-connection-copy strong {
+  color: #a259b5;
+  font-weight: 600;
+}
+
+.login-connection-copy span {
+  color: #5b5560;
+}
+
+.login-connection-status .secondary-btn {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
 /* Responsive Design */
 @media (max-width: 1200px) {
   .card {
@@ -535,6 +583,18 @@ input:focus {
   .card {
     padding: 32px 24px 24px 24px;
     margin: 0 16px 24px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-connection-status {
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .login-connection-status .secondary-btn {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
